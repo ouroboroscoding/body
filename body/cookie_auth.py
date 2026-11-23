@@ -14,7 +14,11 @@ __all__ = [ 'clear', 'name', 'set' ]
 
 # Ouroboros imports
 import config
+from tools import combine
 import undefined
+
+# Python imports
+from copy import copy
 
 # Pip imports
 import bottle
@@ -22,16 +26,24 @@ import bottle
 # Local imports
 from body.constants import SECONDS_365_DAYS
 
+# Default config
+_DEFAULT_CONF = {
+	'name': 'session',
+	'samesite': 'Strict',
+}
+
 # Local variable
-_name = undefined
-def _load_name():
-	global _name
+_conf = undefined
+
+def _load_conf():
+	global _conf
 	val = config.body.rest.cookie(False)
 	if isinstance(val, bool):
-		if val: val = 'session'
-		_name = val
+		_conf = val and copy(_DEFAULT_CONF) or False
 	elif isinstance(val, str) and val:
-		_name = val
+		_conf = combine(_DEFAULT_CONF, { 'name': val })
+	elif isinstance(val, dict):
+		_conf = combine(_DEFAULT_CONF, val)
 	else:
 		raise ValueError(
 			f'{str(val)} ({type(val).__name__}) is not a valid '
@@ -39,8 +51,8 @@ def _load_name():
 		)
 
 # Load / reload cookie name
-config.on_reload(_load_name)
-_load_name()
+config.on_reload(_load_conf)
+_load_conf()
 
 def clear():
 	"""Clear
@@ -49,17 +61,17 @@ def clear():
 	"""
 
 	# If we have no cookie
-	if _name is False:
+	if _conf is False:
 		return
 
 	# Delete the cookie
 	bottle.response.set_cookie(
-		_name,
+		_conf['name'],
 		'',
 		max_age = 0,
 		path = '/',
 		secure = True,
-		samesite = 'Lax',
+		samesite = _conf['samesite'],
 		httponly = True
 	)
 
@@ -74,21 +86,21 @@ def get():
 	"""
 
 	# If we have no cookie
-	if _name is False:
+	if _conf is False:
 		return None
 
 	# Return the value
-	return bottle.request.cookies.get(_name, None)
+	return bottle.request.cookies.get(_conf['name'], None)
 
 def name():
 	"""Name
 
-	Gets the name of the cookie, else None
+	Gets the name of the cookie, else False
 
 	Returns:
-		str | None
+		str | False
 	"""
-	return _name
+	return _conf and _conf['name'] or False
 
 def set(key, ttl):
 	"""Set
@@ -101,7 +113,7 @@ def set(key, ttl):
 	"""
 
 	# If we have no cookie
-	if _name is False:
+	if _conf is False:
 		return
 
 	# If the ttl is 0
@@ -109,11 +121,11 @@ def set(key, ttl):
 
 	# Set the cookie in bottle
 	bottle.response.set_cookie(
-		_name,
+		_conf['name'],
 		key,
 		max_age = iTTL,
 		path = '/',
 		secure = True,
-		samesite = 'Lax',
+		samesite = _conf['samesite'],
 		httponly = True
 	)
