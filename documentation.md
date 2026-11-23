@@ -73,7 +73,10 @@ immediately after.
     },
     "rest": {
       "allowed": [ "mydomain.com" ],
-      "cookie": "session",
+      "cookie": {
+        "name": "session",
+        "samesite": "Strict"
+      },
       "default": {
         "domain": "localhost",
         "host": "0.0.0.0",
@@ -177,7 +180,10 @@ to use the **session** one.
     },
     "rest": {
       "allowed": [ "mydomain.com" ],
-      "cookie": "session",
+      "cookie": {
+        "name": "session",
+        "samesite": "Strict"
+      },
       "default": {
         "domain": "localhost",
         "host": "0.0.0.0",
@@ -294,10 +300,21 @@ this way `https://admin.mydomain.com/` and `https://bob.admin.mydomain.com/`
 work, but not `https://mydomain.com/`.
 
 ##### body.rest.cookie
-Represents the name of the cookie checked for a session key. Body can activate
-sessions via the Authorization header, but it can also check a cookie. Setting a
-name here will let it know which cookie to check, otherwise it will skip
-checking for cookie and go straight to `Authorization`.
+Session cookie settings. Body can activate sessions via the Authorization
+header, but it can also check a cookie. Set to `false` (default) to skip
+cookies and use only `Authorization`. Set to `true` for name `"session"` and
+`SameSite` `"Strict"`. Or pass an object:
+
+```json
+      "cookie": {
+        "name": "session",
+        "samesite": "Strict"
+      }
+```
+
+`samesite` is optional and defaults to `Strict`. Allowed values: `Strict`,
+`Lax`, or `None` (case-insensitive). Use `None` (with HTTPS) when CORS-allowed
+origins on other sites need credentialed `fetch` with the cookie.
 
 [ [top](#body_oc) / [contents](#contents) /
 [module configuration](#module-configuration) /
