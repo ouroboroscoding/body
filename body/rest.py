@@ -44,6 +44,7 @@ from gevent.pool import Pool
 from gevent.pywsgi import LoggingLogAdapter, WSGIHandler, WSGIServer
 
 # Local imports
+from body import allowed as body_allowed
 from body import cookie_auth
 from body.errors import (
 	REST_AUTHORIZATION, REST_CONTENT_TYPE, REST_LIST_TO_LONG, REST_REQUEST_DATA,
@@ -179,15 +180,13 @@ class _BaseRoute(object):
 			# Logging
 			log('rest', LogLevel.DEBUG, 'CORS check')
 
-			# If the origin matches
-			if(
-				'origin' in bottle.request.headers and
-				self.__cors.match(bottle.request.headers['origin'])
-			):
+			# If the origin matches (same rules as url_allowed)
+			sOrigin = bottle.request.headers.get('origin')
+			if sOrigin and body_allowed.url_allowed(sOrigin):
 
 				# Add the current origin as acceptable
 				bottle.response.headers['Access-Control-Allow-Origin'] = (
-					bottle.request.headers['origin']
+					sOrigin
 				)
 				bottle.response.headers['Access-Control-Allow-Credentials'] = (
 					'true'
@@ -363,7 +362,11 @@ class _BaseRoute(object):
 				self._service.service_name(),
 				bottle.request.method,
 				bottle.request.path,
-				req.to_dict()
+				{
+					k: req.__dict__[k]
+					for k in ( 'data', 'meta' )
+					if k in req.__dict__
+				}
 			]
 			try:
 				res.error['service'].append(l)
@@ -801,39 +804,14 @@ class REST(bottle.Bottle):
 		if conf['allowed']:
 			cors = True
 
-			# If it's a string
-			if isinstance(conf['allowed'], str):
-				allowed = str(conf['allowed']).replace('.', '\\.')
-
-			# Else, if it's a list
-			if isinstance(conf['allowed'], list):
-
-				# If we only have one
-				if len(conf['allowed']) == 1:
-					allowed = str(conf['allowed'][0]).replace('.', '\\.')
-
-				# Else, convert the list into a grouping of possible values
-				else:
-					allowed = '(?:%s)' % '|'.join([
-						str(s).replace('.', '\\.')
-						for s in conf['allowed']
-					])
-
-			# Else, it's invalid
-			else:
-				raise RuntimeError(
-					'config.body.rest.allowed must be a string or list of '
-					'strings'
-				)
-
-			# Generate the full regex
-			sRegex = f'https?://(.*\\.)?{allowed}'
+			# Compile once (shared with body.allowed.url_allowed)
+			oCors = body_allowed.load(conf['allowed'])
 
 			# Logging
-			log('rest', LogLevel.DEBUG, f'CORS: {sRegex}')
+			log('rest', LogLevel.DEBUG, f'CORS: {oCors.pattern}')
 
-			# Compile the regex and set it
-			_BaseRoute.set_cors(re.compile(sRegex))
+			# Set it
+			_BaseRoute.set_cors(oCors)
 
 		# If we have an error handler
 		if on_errors:
@@ -1054,8 +1032,8 @@ class REST(bottle.Bottle):
 		# Set the max file size
 		bottle.BaseRequest.MEMFILE_MAX = maxfile
 
-		# Set debug mode
-		bottle.debug(True)
+		# Leave Bottle debug off so uncaught routes don't serve tracebacks
+		bottle.debug(False)
 
 		# Construct the gevent Pool
 		self._pool = Pool(size = workers)

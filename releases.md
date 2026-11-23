@@ -1,5 +1,18 @@
 # body_oc releases
 
+## 2.3.2
+- Removed session info from errors.
+- CORS allowlist regex is now end-anchored.
+- `url_allowed` matches hostname only (not raw netloc), rejects `\`, `%5c`,
+  whitespace/controls, and userinfo so browser `\`→`/` URL tricks cannot
+  bypass the allowlist. CORS origins use the same helper.
+- `config.body.rest.cookie` is now an object:
+  `{ "name": "...", "samesite": "Strict"|"Lax"|"None" }` (`samesite` optional,
+  default `Strict`). `true` / `false` still work as before.
+- Added `body.allowed`, shared Origin allowlist from `config.body.rest.allowed`
+- `Service.check_data` coerces a non-dict payload to `{}` so missing fields
+  are reported as `DATA_FIELDS` instead of raising `TypeError`.
+
 ## 2.3.1
 - Fixed bugs in external module do to 2.3.0 changes.
 

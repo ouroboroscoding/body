@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "body_oc"
-version = "2.3.1"
+version = "2.3.2"
 description = "Body contains shared concepts among all body parts"
 authors = [
     {name = "Chris Nasr - Ouroboros Coding Inc.", email = "chris@ouroboroscoding.com"}
@@ -20,9 +20,9 @@ dependencies = [
 	'config_oc>=1.1.1,<1.2',
 	'gevent>=26.9.0,<26.10',
 	'jobject>=1.0.5,<1.1.0',
-	'jsonb>=1.0.0,<1.1.0',
-	'memory_oc>=1.0.4,<1.1',
-	'strings-oc>=1.0.7,<1.1',
+	'jsonb>=1.0.1,<1.1.0',
+	'memory_oc>=1.0.5,<1.1',
+	'strings_oc>=1.0.8,<1.1',
 	'requests>=2.34.2,<2.35',
 	'undefined-oc>=1.0.0,<1.1',
 	'tools_oc>=1.2.9,<1.3'
