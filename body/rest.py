@@ -180,15 +180,13 @@ class _BaseRoute(object):
 			# Logging
 			log('rest', LogLevel.DEBUG, 'CORS check')
 
-			# If the origin matches
-			if(
-				'origin' in bottle.request.headers and
-				self.__cors.match(bottle.request.headers['origin'])
-			):
+			# If the origin matches (same rules as url_allowed)
+			sOrigin = bottle.request.headers.get('origin')
+			if sOrigin and body_allowed.url_allowed(sOrigin):
 
 				# Add the current origin as acceptable
 				bottle.response.headers['Access-Control-Allow-Origin'] = (
-					bottle.request.headers['origin']
+					sOrigin
 				)
 				bottle.response.headers['Access-Control-Allow-Credentials'] = (
 					'true'

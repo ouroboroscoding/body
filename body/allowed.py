@@ -21,14 +21,15 @@ import undefined
 import re
 from urllib.parse import urlparse
 
-# Compiled once via load() / first use
+# Compiled once via load() / first use — matches hostname only (re.I)
 _pattern = undefined
 
 def _compile(allowed: str | list) -> re.Pattern:
 	"""Compile
 
-	Builds the Origin allowlist regex. Dots escaped, other regex kept,
-	end-anchored with optional subdomain and port.
+	Builds the hostname allowlist regex. Dots escaped, other regex kept,
+	end-anchored with optional subdomain. Port is not part of the match;
+	callers validate host via urlparse.hostname.
 	"""
 
 	# If it's a string
@@ -56,7 +57,7 @@ def _compile(allowed: str | list) -> re.Pattern:
 		)
 
 	# End anchor so e.g. mydomain.com.evil.com cannot match mydomain.com
-	return re.compile(f'^https?://(?:.+\\.)?{sAllowed}(?::\\d+)?$')
+	return re.compile(f'^(?:.+\\.)?{sAllowed}$', re.I)
 
 def load(allowed: str | list | bool | None = undefined) -> re.Pattern | None:
 	"""Load
@@ -88,7 +89,7 @@ def load(allowed: str | list | bool | None = undefined) -> re.Pattern | None:
 def pattern() -> re.Pattern | None:
 	"""Pattern
 
-	Returns the cached Origin regex, loading from config on first use.
+	Returns the cached hostname regex, loading from config on first use.
 
 	Returns:
 		re.Pattern | None
@@ -104,8 +105,12 @@ def pattern() -> re.Pattern | None:
 def url_allowed(url: str) -> bool:
 	"""URL Allowed
 
-	True if `url` is an absolute http(s) URL whose origin matches the
+	True if `url` is an absolute http(s) URL whose hostname matches the
 	cached allowlist. Fail closed when no pattern is loaded.
+
+	Rejects backslash / `%5c` (browser `\\`→`/` confusion), whitespace,
+	controls, userinfo, and percent-encoded hostnames so raw `netloc`
+	tricks cannot pass.
 
 	Arguments:
 		url (str): Absolute http(s) URL
@@ -114,13 +119,31 @@ def url_allowed(url: str) -> bool:
 		bool
 	"""
 
-	# Must be a string
-	if not isinstance(url, str):
+	# Must be a non-empty string
+	if not isinstance(url, str) or not url:
 		return False
 
-	# Parse and require http(s) with a host
+	# Reject parser / browser mismatches before urlparse
+	if '\\' in url or '%5c' in url.lower():
+		return False
+	for ch in url:
+		if ch.isspace() or ord(ch) < 32:
+			return False
+
+	# Parse and require http(s)
 	oURL = urlparse(url)
-	if oURL.scheme not in ('http', 'https') or not oURL.netloc:
+	if oURL.scheme not in ('http', 'https'):
+		return False
+
+	# No userinfo (https://evil@allowed.com)
+	if oURL.username is not None or oURL.password is not None:
+		return False
+	if '@' in (oURL.netloc or ''):
+		return False
+
+	# Hostname only — never raw netloc
+	sHost = oURL.hostname
+	if not sHost or '\\' in sHost or '%' in sHost:
 		return False
 
 	# Need a compiled pattern
@@ -128,7 +151,4 @@ def url_allowed(url: str) -> bool:
 	if not oPattern:
 		return False
 
-	# Origin must match
-	return bool(
-		oPattern.match('%s://%s' % (oURL.scheme, oURL.netloc))
-	)
+	return bool(oPattern.match(sHost))

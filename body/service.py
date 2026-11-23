@@ -153,6 +153,10 @@ class Service(abc.ABC):
 			ResponseException
 		"""
 
+		# Non-object payload → empty dict so field checks report as missing
+		if not isinstance(data, dict):
+			data = { }
+
 		# Check the data
 		try:
 			evaluate(data, fields)
