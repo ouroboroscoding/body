@@ -918,6 +918,48 @@ See [LogLevel](#loglevel) for all possible types.
 
 [ [top](#body_oc) / [contents](#contents) / [service](#service) ]
 
+### pre_request / post_request
+Optional hooks that run around every service request. If a service defines
+either method, it is detected when the service starts and called automatically
+from [`Service.request`](#service-requests).
+
+`pre_request` is called before the noun method with the same `noun`, `action`,
+and `req` that the request received. If it returns nothing (`None`), the real
+request runs as normal. If it returns a [`Response`](#response--error) (or
+raises a [`ResponseException`](#responseexception)), that response is returned
+immediately and neither the noun method nor `post_request` is called.
+
+`post_request` runs only when `pre_request` did not short-circuit (or when there
+is no `pre_request`). It receives the same `noun`, `action`, and `req`, plus the
+`Response` from the noun method. If it returns nothing, that response is passed
+through. If it returns its own `Response` (or raises a `ResponseException`),
+that one is returned instead.
+
+```python
+from body import Error, LogLevel, Request, Response, Service
+from body.errors import REST_AUTHORIZATION
+
+class MyService(Service):
+
+	def pre_request(self, noun, action, req: Request):
+		# Short-circuit unauthenticated writes
+		if action != 'read' and 'session' not in req:
+			return Error(REST_AUTHORIZATION, 'Unauthorized')
+
+	def post_request(self, noun, action, req: Request, response: Response):
+		# Optionally replace or wrap the response
+		if response.error:
+			self.log(LogLevel.WARNING, f'{action} {noun} failed', response.to_dict())
+
+	def user_read(self, req: Request) -> Response:
+		return Response({ 'ok': True })
+
+	def reset(self):
+		pass
+```
+
+[ [top](#body_oc) / [contents](#contents) / [service](#service) ]
+
 ### reset
 Called when the service(s) are started and when they are sent a reset request.
 It's best to do any setup here.

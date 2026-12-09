@@ -107,6 +107,12 @@ class Service(abc.ABC):
 						oMatch.group(2): getattr(self, method)
 					}
 
+		# Track optional pre/post request hooks if the service defines them
+		fPre = getattr(self, 'pre_request', None)
+		self._pre_request = fPre if callable(fPre) else None
+		fPost = getattr(self, 'post_request', None)
+		self._post_request = fPost if callable(fPost) else None
+
 		# Call reset
 		self.reset()
 
@@ -188,6 +194,11 @@ class Service(abc.ABC):
 		associated. Created to simplify and standardise calls whether from
 		internal instances or from REST requests.
 
+		If the service defines `pre_request`, it is called first with the same
+		noun, action, and req. A returned Response short-circuits the real
+		request (and any `post_request`). Otherwise the noun method runs, then
+		`post_request` if defined, which may replace the Response.
+
 		Arguments:
 			noun (str): The noun being called in the request
 			action (ActionType): The type of request being made
@@ -203,36 +214,80 @@ class Service(abc.ABC):
 		# Logging
 		self.log(LogLevel.INFO, f'REQUEST {action} {noun}', req.loggable())
 
-		# Init, no function
-		f = None
+		# No response yet; pre_request may supply one and skip the request
+		response = None
 
-		# Try to find the method
-		try:
-			f = self._requests[noun][action]
+		# Optional pre_request hook
+		if self._pre_request:
 
-		# If we got a KeyError
-		except KeyError as e:
-			if e.args[0] == noun:
-				response = Error(SERVICE_NO_SUCH_NOUN)
-			elif e.args[0] == action:
-				response = Error(SERVICE_ACTION)
-			else:
-				raise e
-
-		# If we have a function
-		if f:
-
-			# Try to call the method
+			# Try to call the hook
 			try:
-				response = f(req)
+				result = self._pre_request(noun, action, req)
+
+				# A Response short-circuits the real request
+				if isinstance(result, Response):
+					response = result
 
 			# If we got a request member error
 			except RequestException as e:
 				response = Error(self.__member_to_error[e.args[0]])
 
-			# If we got a response exception, return the Response
+			# If we got a response exception, treat it as a short-circuit
 			except ResponseException as e:
 				response = e.args[0]
+
+		# If pre_request did not short-circuit, run the real request
+		if response is None:
+
+			# Init, no function
+			f = None
+
+			# Try to find the method
+			try:
+				f = self._requests[noun][action]
+
+			# If we got a KeyError
+			except KeyError as e:
+				if e.args[0] == noun:
+					response = Error(SERVICE_NO_SUCH_NOUN)
+				elif e.args[0] == action:
+					response = Error(SERVICE_ACTION)
+				else:
+					raise e
+
+			# If we have a function
+			if f:
+
+				# Try to call the method
+				try:
+					response = f(req)
+
+				# If we got a request member error
+				except RequestException as e:
+					response = Error(self.__member_to_error[e.args[0]])
+
+				# If we got a response exception, return the Response
+				except ResponseException as e:
+					response = e.args[0]
+
+			# Optional post_request hook
+			if self._post_request:
+
+				# Try to call the hook
+				try:
+					result = self._post_request(noun, action, req, response)
+
+					# A Response replaces the request's response
+					if isinstance(result, Response):
+						response = result
+
+				# If we got a request member error
+				except RequestException as e:
+					response = Error(self.__member_to_error[e.args[0]])
+
+				# If we got a response exception, use that Response
+				except ResponseException as e:
+					response = e.args[0]
 
 		# Logging
 		self.log(LogLevel.INFO, f'RESPONSE {action} {noun}', response.to_dict())

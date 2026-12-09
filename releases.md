@@ -1,5 +1,13 @@
 # body_oc releases
 
+## 2.3.3
+- Added optional `pre_request` and `post_request` hooks on `Service`. If
+  defined, they are detected at startup and run around every
+  `Service.request` call. `pre_request` may return a `Response` to skip the
+  noun method; `post_request` may return a `Response` to replace it.
+- Added `ActionType` to body so the following works
+  `from body import ActionType`
+
 ## 2.3.2
 - Removed session info from errors.
 - CORS allowlist regex is now end-anchored.

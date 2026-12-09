@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 	from body.request import Request, RequestException
 	from body.response import Error, Response, ResponseException
 	from body.service import LogLevel, Service
+	from body.shared import ActionType
 	from body.rest import REST
 
 __all__ = [
@@ -71,6 +72,11 @@ def __getattr__(name):
 	if name == 'Service':
 		from body.service import Service
 		return Service
+
+	# shared module
+	if name == 'ActionType':
+		from body.shared import ActionType
+		return ActionType
 
 	# rest module
 	if name == 'REST':
